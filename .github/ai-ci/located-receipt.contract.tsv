@@ -12,13 +12,15 @@ contains	ICKY-PARSER-EXEC-BUILT	evidence/receipt/parser-build.log	Now compiling 
 contains	ICKY-TEST-EXEC-BUILT	evidence/receipt/tests-build.log	Now compiling the executable: icky-tests
 contains	ICKY-GROUP-SPAN-PASS	evidence/receipt/icky-tests.log	ok: group retains full parentheses separately from inner AST
 contains	ICKY-UNICODE-SPAN-PASS	evidence/receipt/icky-tests.log	ok: source offsets continue to count Unicode characters
-contains	ICKY-ERASURE-PASS	evidence/receipt/icky-tests.log	ok: located erasure exactly matches legacy parse and warnings
+contains	ICKY-ERASURE-PASS	evidence/receipt/icky-tests.log	ok: located erasure and both APIs match the expected tree and warnings
 contains	ICKY-ALIAS-PASS	evidence/receipt/icky-tests.log	ok: compatibility token retains its actual written span
-contains	ICKY-C-ARROW-REFUSAL	evidence/receipt/icky-tests.log	ok: located invalid C thin-arrow matches legacy
+contains	ICKY-C-ARROW-REFUSAL	evidence/receipt/icky-tests.log	ok: located C thin-arrow reports both unexpected characters
 contains	ICKY-STRUCTURED-FAILURE	evidence/receipt/icky-tests.log	ok: invalid source produces only deterministic fatal protocol records
 contains	ICKY-TYPE-OPAQUE-NAME	evidence/receipt/type-refusals.log	ArbitraryName.idr rejected at its intended type boundary
-contains	ICKY-TYPE-OPAQUE-EXPR	evidence/receipt/type-refusals.log	InvalidExpression.idr rejected at its intended type boundary
+contains	ICKY-TYPE-FINAL-PIECE	evidence/receipt/type-refusals.log	InvalidExpression.idr rejected at its intended type boundary
 contains	ICKY-PROTOCOL-PASS	evidence/receipt/parser-protocol.log	ICKY parser protocol: identity, UTF-8, warning and rejection PASS
+contains	ICKY-MATH-TREES	evidence/receipt/parser-protocol.log	ICKY math: exact August trees and grouped constants in v1/v2/v3 PASS
+contains	ICKY-MATH-REFUSAL	evidence/receipt/parser-protocol.log	ICKY math: trailing membership glyph refused at EOF PASS
 contains	ICKY-V2-SPELLING-PASS	evidence/receipt/icky-tests.log	ok: v2 preserves literal 010 despite natural value 10 after Unicode glyph
 contains	ICKY-V2-MISMATCH-REFUSED	evidence/receipt/icky-tests.log	ok: v2 rejects a source/AST spelling or span mismatch
 contains	ICKY-V2-PROTOCOL-PASS	evidence/receipt/parser-protocol.log	ICKY parser v2: written numeral and Unicode character spans PASS

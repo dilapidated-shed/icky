@@ -58,6 +58,8 @@ mutual
     ["name\t" ++ path ++ "\t" ++ spanFields span ++ "\t" ++ nameText name]
   onePieceRows path (LocatedNoun span (NaturalNoun value)) =
     ["natural\t" ++ path ++ "\t" ++ spanFields span ++ "\t" ++ show value]
+  onePieceRows path (LocatedNoun span (ConstantNoun atom)) =
+    ["constant\t" ++ path ++ "\t" ++ spanFields span ++ "\t" ++ show atom]
   onePieceRows path (LocatedGlyph span glyph) =
     ["glyph\t" ++ path ++ "\t" ++ spanFields span ++ "\t" ++ show glyph]
   onePieceRows path (LocatedGroup span expression) =
@@ -153,6 +155,7 @@ mutual
   pieceNaturals path (LocatedNoun span (NaturalNoun value)) =
     [(path, span, value)]
   pieceNaturals path (LocatedNoun span (NameNoun name)) = []
+  pieceNaturals path (LocatedNoun span (ConstantNoun atom)) = []
   pieceNaturals path (LocatedGlyph span glyph) = []
   pieceNaturals path (LocatedGroup span expression) =
     naturalOccurrences path expression
@@ -163,6 +166,7 @@ mutual
   finalNaturals path (LocatedFinalNoun span (NaturalNoun value)) =
     [(path, span, value)]
   finalNaturals path (LocatedFinalNoun span (NameNoun name)) = []
+  finalNaturals path (LocatedFinalNoun span (ConstantNoun atom)) = []
   finalNaturals path (LocatedFinalGroup span expression) =
     naturalOccurrences path expression
 

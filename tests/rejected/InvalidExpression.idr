@@ -4,4 +4,4 @@ import Glyph
 import Syntax
 
 badExpression : Expr
-badExpression = MkExpr [GlyphPiece Target]
+badExpression = MkExpr [] (GlyphPiece Target)

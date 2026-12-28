@@ -71,6 +71,10 @@ equal $out/v3.actual $out/v3.expected ICKY-IDENTITY-V3
 printf 'x ← 010' > "$out/valid source"
 parser --parse-v3 "$out/valid source" > $out/positive.actual
 equal $out/positive.actual $source/packaging/v3-positive.expected ICKY-UTF8-SPELLING
+# A package that only recognizes the old glyph list must fail replay.
+printf 'x ∈ A\nA ∋ x\nε\n∞\n−∞\n√−1\nε ∈ (−∞)' > $out/math
+parser --parse-v3 $out/math > $out/math.actual
+equal $out/math.actual $source/packaging/v3-math.expected ICKY-MATH-TREES
 # Independently exercise the other maintained protocols as actual execution.
 parser --parse "$out/valid source" > $out/positive-v1.actual
 grep -F u'natural\t0.2\t4\t1\t5\t7\t1\t8\t10' $out/positive-v1.actual

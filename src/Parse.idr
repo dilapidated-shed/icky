@@ -16,7 +16,7 @@ record ParseResult where
   warnings : List WarningDiagnostic
 
 -- This opt-in result retains the parsed syntax and its written locations.
--- parse/parseWithWarnings keep their original public signatures.
+-- The located and unlocated interfaces share the same typed diagnostics.
 public export
 record LocatedParseResult where
   constructor MkLocatedParseResult
@@ -138,6 +138,9 @@ mutual
   parseSequence context (MkToken (TNatural n) span :: rest) =
     let MkSequenceResult pieces remaining diagnostics = parseSequence context rest
      in MkSequenceResult (ParsedNoun span (NaturalNoun n) :: pieces) remaining diagnostics
+  parseSequence context (MkToken (TConstant atom) span :: rest) =
+    let MkSequenceResult pieces remaining diagnostics = parseSequence context rest
+     in MkSequenceResult (ParsedNoun span (ConstantNoun atom) :: pieces) remaining diagnostics
   parseSequence context (MkToken (TGlyph glyph) span :: rest) =
     let MkSequenceResult pieces remaining diagnostics = parseSequence context rest
      in MkSequenceResult (ParsedGlyph span glyph :: pieces) remaining diagnostics

@@ -22,9 +22,27 @@ data Glyph
   | NotEqual
   | DecidableEqual
   | Lambda
-  | Infinity
+  | ElementOf
+  | ContainsElement
   | Minus
   | EnDash
+
+-- Ithon's downstream mathematics follows Macaulay2. See the project
+-- credits in README.md and https://github.com/Macaulay2/M2.
+-- The scanner preserves these atoms without assigning them a value.
+public export
+data MathematicalConstant = Epsilon | Infinity
+
+public export
+Eq MathematicalConstant where
+  Epsilon == Epsilon = True
+  Infinity == Infinity = True
+  _ == _ = False
+
+public export
+Show MathematicalConstant where
+  show Epsilon = "ε"
+  show Infinity = "∞"
 
 public export
 glyphChar : Glyph -> Char
@@ -46,7 +64,8 @@ glyphChar SuperscriptThree = '³'
 glyphChar NotEqual = '≠'
 glyphChar DecidableEqual = '≟'
 glyphChar Lambda = 'λ'
-glyphChar Infinity = '∞'
+glyphChar ElementOf = '∈'
+glyphChar ContainsElement = '∋'
 glyphChar Minus = '−'
 glyphChar EnDash = '–'
 
@@ -70,7 +89,8 @@ glyphFromChar '³' = Just SuperscriptThree
 glyphFromChar '≠' = Just NotEqual
 glyphFromChar '≟' = Just DecidableEqual
 glyphFromChar 'λ' = Just Lambda
-glyphFromChar '∞' = Just Infinity
+glyphFromChar '∈' = Just ElementOf
+glyphFromChar '∋' = Just ContainsElement
 glyphFromChar '−' = Just Minus
 glyphFromChar '–' = Just EnDash
 glyphFromChar _ = Nothing
@@ -105,7 +125,8 @@ Eq Glyph where
   NotEqual == NotEqual = True
   DecidableEqual == DecidableEqual = True
   Lambda == Lambda = True
-  Infinity == Infinity = True
+  ElementOf == ElementOf = True
+  ContainsElement == ContainsElement = True
   Minus == Minus = True
   EnDash == EnDash = True
   _ == _ = False

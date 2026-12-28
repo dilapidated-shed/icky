@@ -11,6 +11,7 @@ public export
 data TokenKind
   = TName Name
   | TNatural Nat
+  | TConstant MathematicalConstant
   | TGlyph Glyph
   | TLParen
   | TRParen
@@ -27,6 +28,7 @@ public export
 Eq TokenKind where
   (TName a) == (TName b) = a == b
   (TNatural a) == (TNatural b) = a == b
+  (TConstant a) == (TConstant b) = a == b
   (TGlyph a) == (TGlyph b) = a == b
   TLParen == TLParen = True
   TRParen == TRParen = True
@@ -42,6 +44,7 @@ public export
 Show TokenKind where
   show (TName name) = "name " ++ show (nameText name)
   show (TNatural n) = "natural " ++ show n
+  show (TConstant value) = "constant " ++ show value
   show (TGlyph glyph) = "glyph " ++ show glyph
   show TLParen = "("
   show TRParen = ")"

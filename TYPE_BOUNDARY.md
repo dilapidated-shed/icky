@@ -1,8 +1,14 @@
 # Stricter type boundary
 
-This proposal records the intended boundary before the implementation changes.
-It describes distinctions ICKY already enforces; it does not add syntax or give
-surface forms ICK or Idriç semantics.
+This describes the scanner and the public syntax tree. ICKY preserves
+the written pieces. Downstream languages supply their interpretation.
+
+## Mathematical constants
+
+`TConstant` carries either `Epsilon` or `Infinity`. Each becomes a
+`ConstantNoun` in the located tree and remains one after erasure.
+`ElementOf` and `ContainsElement` are glyphs. The input `−∞` ends
+in a constant and retains a separate leading `Minus` glyph.
 
 ## Validated source names
 
@@ -26,8 +32,7 @@ A `DecimalNumeral` contains a first digit and a list of remaining digits, so it
 cannot be empty and cannot contain a non-decimal character. Conversion to the
 numeric value accepts only `DecimalNumeral`. Tokens and nouns retain `Nat` as
 their value representation because every natural number is representable by a
-decimal literal and ICKY does not currently preserve numeral spelling or
-leading zeroes.
+decimal literal. Protocols v2 and v3 separately preserve written digits.
 
 ## Source coordinates
 
@@ -91,6 +96,4 @@ values remain `Nat` because every inhabitant has a decimal spelling. Spans do
 not carry an ordering proof, and token lists do not carry a proof that the EOF
 sentinel occurs exactly once at the end. Encoding either proof would add a
 second indexed sequence API without changing any successful syntax ICKY
-returns; the scanner and parser keep those checks procedural for now. Numeric
-leading zeroes also remain unpreserved, matching the existing tree rather than
-quietly changing the language's source-preservation contract.
+returns. The scanner and parser keep those checks procedural for now.

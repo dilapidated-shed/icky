@@ -74,6 +74,11 @@ scanChars position input@(c :: cs) tokens diagnostics warnings =
      then let next = advancePosition position c
               token = MkToken TRParen (spanBetween position next)
            in scanChars next cs (token :: tokens) diagnostics warnings
+  else if c == 'ε' || c == '∞'
+     then let next = advancePosition position c
+              atom = if c == 'ε' then Epsilon else Infinity
+              token = MkToken (TConstant atom) (spanBetween position next)
+           in scanChars next cs (token :: tokens) diagnostics warnings
   else case glyphFromChar c of
          Just glyph =>
            let next = advancePosition position c

@@ -9,6 +9,7 @@ public export
 data Noun
   = NameNoun Name
   | NaturalNoun Nat
+  | ConstantNoun MathematicalConstant
 
 mutual
   public export
@@ -65,6 +66,7 @@ public export
 Eq Noun where
   (NameNoun a) == (NameNoun b) = a == b
   (NaturalNoun a) == (NaturalNoun b) = a == b
+  (ConstantNoun a) == (ConstantNoun b) = a == b
   _ == _ = False
 
 mutual
@@ -97,6 +99,7 @@ public export
 Show Noun where
   show (NameNoun name) = nameText name
   show (NaturalNoun n) = show n
+  show (ConstantNoun value) = show value
 
 mutual
   private

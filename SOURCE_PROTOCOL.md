@@ -13,12 +13,11 @@ it has no argument for an independently supplied source or AST.
 
 `sourceLocatedText` and `sourceLocatedSyntax` expose the original string and
 parser result. They cannot replace either component of the bound value.
-The existing `parse`, `parseWithWarnings`, located AST and version-1 and version-2 protocols
-remain unchanged. The new package module uses the same ordinary-Idris
+The package module uses the same ordinary-Idris
 compatibility stratum and canonical source-built Idriç compiler.
 
 The executable adds `--identity-v3` and `--parse-v3 SOURCE_FILE`.
-The existing v1/v2 entrypoints retain their original output. The v3 serializer also invokes the maintained v2 literal checks on the bound input.
+The v3 serializer invokes the v2 literal checks on the bound input.
 Invalid syntax and file/protocol failures return nonzero. Successful syntax
 still has ICKY's existing noun-last grammar and decimal-Nat interpretation.
 
@@ -35,6 +34,7 @@ The first line is `ICKY-LOCATED`, version `3`, coordinate convention
 | `expr`, `group` | path, eight source coordinates |
 | `name` | path, eight coordinates, validated name, written UTF-8 hex |
 | `natural` | path, eight coordinates, ICKY decimal value, written UTF-8 hex |
+| `constant` | path, eight coordinates, literal `ε` or `∞`, written UTF-8 hex |
 | `glyph` | path, eight coordinates, canonical glyph, written UTF-8 hex |
 | `warning` | eight coordinates, compatibility code, written UTF-8 hex |
 | `fatal` | eight coordinates, fatal code, optional quoted unexpected character, written UTF-8 hex |

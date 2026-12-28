@@ -149,6 +149,9 @@ mutual
   onePieceRows source path (LocatedNoun span (NaturalNoun value)) = do
     (fields, spelling) <- spanSourceFields source span
     pure ["natural\t" ++ path ++ "\t" ++ fields ++ "\t" ++ show value ++ "\t" ++ spelling]
+  onePieceRows source path (LocatedNoun span (ConstantNoun atom)) = do
+    (fields, spelling) <- spanSourceFields source span
+    pure ["constant\t" ++ path ++ "\t" ++ fields ++ "\t" ++ show atom ++ "\t" ++ spelling]
   onePieceRows source path (LocatedGlyph span glyph) = do
     (fields, spelling) <- spanSourceFields source span
     pure ["glyph\t" ++ path ++ "\t" ++ fields ++ "\t" ++ show glyph ++ "\t" ++ spelling]

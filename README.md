@@ -5,11 +5,15 @@ parser for ick (y-y-yacc replacement, hence the y)
 ICKY turns source text into a small, semantic-neutral syntax tree. It recognizes
 names, natural numbers, grouping, line comments, and the source glyphs:
 
-    ←  →  ⇐  ⇒  =  ⌖  ↥  ↧  ·  ∘  ÷  ×  √  ²  ³  ≠  ≟  λ  ∞  −  –
+    ←  →  ⇐  ⇒  =  ⌖  ↥  ↧  ·  ∘  ÷  ×  √  ²  ³  ≠  ≟  λ  ∈  ∋  −  –
 
 `⍝` starts a comment that runs to the end of the line.
 
-The public compatibility boundary remains:
+The parser preserves `ε` and `∞` as constant nouns. For example, `−∞`
+contains a minus glyph followed by infinity. The downstream language
+decides what each constant means.
+
+The typed entrypoint is
 
     parse : String -> Either (List FatalDiagnostic) Program
 
@@ -36,8 +40,12 @@ warning suggesting the preferred source glyph:
     %>%   ·
 
 The preferred spelling is Unicode; the ASCII or Magrittr spelling is not an
-error. `parse` deliberately remains source-compatible and discards these style
-warnings, while `parseWithWarnings` exposes them.
+error. `parse` discards these style warnings. `parseWithWarnings` exposes them.
+
+Callers with explicit types must migrate. Use `List FatalDiagnostic`
+for parse failures and `List WarningDiagnostic` for warnings in place of
+the former unindexed `List Diagnostic`. A successful `MkExpr` now takes
+leading pieces and a separate `FinalPiece`.
 
 Aliases are token-aware rather than global text substitutions. In particular,
 ICKY does not repurpose existing C operators such as `->`, `<=`, `>=`, `<<`, or
@@ -85,6 +93,7 @@ Build:
 Tests:
 
     idris2 --build tests.ipkg
+    idris2 --build icky-parser.ipkg
     ./build/exec/icky-tests
     IDRIS2=idris2 ./tests/check-type-boundaries.sh
 
@@ -95,11 +104,9 @@ boundaries is rejected by the compiler for the intended reason.
 ## Located compiler-consumer boundary (under qualification)
 
 The retained typed-parser branch now has an opt-in located syntax tree and a
-versioned protocol for an eventual ICK consumer. The existing `parse` and
-`parseWithWarnings` APIs are unchanged.
+versioned protocol for an eventual ICK consumer. Both entrypoints use the typed diagnostics described above.
 
 ```text
-idris2 --build icky-parser.ipkg
 ./build/exec/icky-parser --identity
 ./build/exec/icky-parser --parse SOURCE_FILE
 sh tests/check-parser-protocol.sh
@@ -131,7 +138,7 @@ The additive [source-preserving v3 interface](SOURCE_PROTOCOL.md) binds the
 actual parser input to its result, retains every input UTF-8 byte and written
 numeral spelling, and adds checked byte intervals alongside character
 positions. `--identity-v3` / `--parse-v3 SOURCE_FILE` select this extension;
-v1/v2 remain unchanged. This prerequisite needs its own exact-head
+All three versions use the mathematical records below. This prerequisite needs its own exact-head
 qualification and actual ICK consumption with preprocessing and bypass
 controls.
 
@@ -141,6 +148,46 @@ snapshots, then executes the original archive from an unrelated consumer
 workspace. Source-test receipts and complete delivered-package acceptance are
 separate evidence.
 
-## Mathematical glyph preservation
+## Mathematical vocabulary
 
-The mathematical glyphs `÷ × √ ² ³ ≠ ≟ λ ∞ − –` are preserved distinctly. Mathematical minus and en dash are separate tokens. This adds surface identity only: meaning, precedence, and normalization remain downstream.
+The independent examples from August 16 are `x ∈ A`, `A ∋ x`, `ε`,
+`∞`, `−∞` and `√−1`. Membership glyphs remain distinct, as do
+mathematical minus and en dash. Only names, natural numbers, constants
+and valid groups can end an expression. A trailing `∈` is an error.
+
+When updating a consumer, handle `ConstantNoun Epsilon` and
+`ConstantNoun Infinity`. Earlier drafts emitted `∞` as a glyph in
+nonfinal positions. It now produces a `constant` record in every position
+across v1, v2 and v3. Consumers limited to the ICK subset should
+reject unsupported records. No numeric interpretation is implied.
+
+## Macaulay2 debt and thanks
+
+The mathematical vocabulary preserved here exists for Ithon's mathematical
+layer, which deliberately tries to copy Macaulay2's mathematical semantics as
+closely as we can. Macaulay2 was originally written by **Dan Grayson** and
+**Mike Stillman**; **David Eisenbud** later joined the project, together with
+many package authors and contributors. We are benefiting directly from decades
+of their mathematical and software work. All mistakes, misunderstandings,
+simplifications, incompatibilities, and bad implementations in ICKY or Ithon
+are ours, not Macaulay2's.
+
+Study, thank, and support Macaulay2:
+
+- project: https://macaulay2.com/
+- source: https://github.com/Macaulay2/M2
+- citation: https://github.com/Macaulay2/M2/blob/stable/CITATION.cff
+- copyright and GPL notice:
+  https://github.com/Macaulay2/M2/blob/stable/README.md#copyright
+
+The parser implements its own syntax. Preserve the upstream attribution,
+copyright and license notices if reusing Macaulay2 source.
+
+The discussion and implementation plan for this work were developed with
+OpenAI's ChatGPT: https://openai.com/. Thanks are due to the OpenAI researchers
+and engineers who made that possible. All project-specific errors remain ours.
+
+`ε` is also reserved in acknowledgement of **Abraham Robinson** and nonstandard
+analysis. ICKY gives it no semantics. A Robinson infinitesimal must not be
+silently identified with a nilpotent dual-number element satisfying `ε² = 0`;
+those are separate mathematical constructions for downstream design.

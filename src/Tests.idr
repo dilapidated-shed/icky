@@ -246,13 +246,24 @@ assertLocatedSyntax = do
                 (spanIs span 26 3 7 28 3 9)
             _ => fail "located parse changed the structured warning"
 
-          case (parse source, parseWithWarnings source) of
-            (Right prior, Right (MkParseResult priorWithWarnings priorWarnings)) =>
-              assert "located erasure exactly matches legacy parse and warnings"
-                (eraseLocatedProgram located == prior &&
-                 prior == priorWithWarnings &&
-                 warnings == priorWarnings)
-            _ => fail "located change rejected legacy-valid source"
+          -- Both APIs call the located parser. Supply an independent tree.
+          case (nameFromString "image", nameFromString "resize") of
+            (Just image, Just resize) => do
+              let lastImage = FinalNoun (NameNoun image)
+              let expected = MkProgram
+                    [ MkExpr [GlyphPiece LeftArrow] lastImage
+                    , MkExpr [GlyphPiece Target]
+                        (FinalGroup (MkExpr [GlyphPiece UpArrow] lastImage))
+                    , MkExpr [NounPiece (NameNoun image), GlyphPiece MiddleDot]
+                        (FinalNoun (NameNoun resize))
+                    ]
+              case (parse source, parseWithWarnings source) of
+                (Right plain, Right (MkParseResult withWarnings reported)) =>
+                  assert "located erasure and both APIs match the expected tree and warnings"
+                    (eraseLocatedProgram located == expected &&
+                     plain == expected && withWarnings == expected && reported == warnings)
+                _ => fail "plain API rejected the located fixture"
+            _ => fail "invalid name in expected tree"
         _ => fail "located parser changed expression count or source order"
 
 private
@@ -313,12 +324,13 @@ assertSourceSpelling = do
     Right records => fail "v2 accepted source bytes inconsistent with parsed source"
 
 private
-assertLocatedRefusal : String -> String -> IO ()
-assertLocatedRefusal name source =
+assertLocatedRefusal : String -> String -> List String -> IO ()
+assertLocatedRefusal name source expected =
   case (parseLocated source, parse source) of
-    (Left locatedDiagnostics, Left legacyDiagnostics) =>
-      assert name (locatedDiagnostics == legacyDiagnostics)
-    _ => fail (name ++ " — located and legacy rejection disagree")
+    (Left locatedDiagnostics, Left plainDiagnostics) =>
+      assert name (map renderDiagnostic locatedDiagnostics == expected &&
+                   locatedDiagnostics == plainDiagnostics)
+    _ => fail (name ++ " — expected both entrypoints to reject the input")
 
 private
 assertSourceRecords : String -> String -> String -> IO ()
@@ -470,6 +482,54 @@ assertSourceExecutable = do
   assert "actual v3 executable refuses missing input with nonzero exit"
     (missingExit /= 0 && take (length expectedPrefix) (unpack missingRecords) == expectedPrefix)
 
+-- Deliberately exhaustive. A new terminal alternative must break this
+-- client even if the old list-to-expression conversion keeps rejecting it.
+private
+total
+terminal : FinalPiece -> Either Noun Expr
+terminal (FinalNoun noun) = Left noun
+terminal (FinalGroup group) = Right group
+
+private
+assertMath : String -> String -> Expr -> IO ()
+assertMath label source expected =
+  case parseWithWarnings source of
+    Right (MkParseResult (MkProgram [actual]) []) =>
+      assert label (actual == expected && show actual == show expected &&
+                    parse source == Right (MkProgram [expected]))
+    _ => fail (label ++ " — expected one expression without warnings")
+
+private
+assertMathematics : IO ()
+assertMathematics = do
+  -- Build the six expected expressions directly, without exprFromPieces.
+  case (nameFromString "x", nameFromString "A") of
+    (Just x, Just setName) => do
+      assertMath "element-of is preserved" "x ∈ A"
+        (MkExpr [NounPiece (NameNoun x), GlyphPiece ElementOf]
+                (FinalNoun (NameNoun setName)))
+      assertMath "contains-element is preserved" "A ∋ x"
+        (MkExpr [NounPiece (NameNoun setName), GlyphPiece ContainsElement]
+                (FinalNoun (NameNoun x)))
+    _ => fail "invalid name in membership fixture"
+  let epsilonEnd = FinalNoun (ConstantNoun Epsilon)
+  let infinityEnd = FinalNoun (ConstantNoun Infinity)
+  assertMath "epsilon is a mathematical constant" "ε" (MkExpr [] epsilonEnd)
+  assertMath "infinity is a mathematical constant" "∞" (MkExpr [] infinityEnd)
+  assertMath "negative infinity preserves unicode minus" "−∞"
+    (MkExpr [GlyphPiece Minus] infinityEnd)
+  assertMath "square root and unicode minus are preserved" "√−1"
+    (MkExpr [GlyphPiece SquareRoot, GlyphPiece Minus] (FinalNoun (NaturalNoun 1)))
+  assertMath "constants also occupy leading positions" "ε ∈ ∞"
+    (MkExpr [NounPiece (ConstantNoun Epsilon), GlyphPiece ElementOf] infinityEnd)
+  assertMath "a grouped constant can end an expression" "⌖ (−∞)"
+    (MkExpr [GlyphPiece Target] (FinalGroup (MkExpr [GlyphPiece Minus] infinityEnd)))
+  assert "final pieces are nouns or groups"
+    (terminal infinityEnd == Left (ConstantNoun Infinity) &&
+     terminal (FinalGroup (MkExpr [] epsilonEnd)) == Right (MkExpr [] epsilonEnd))
+  assertOnlyFatalRenders "membership needs a final noun" "x ∈"
+    ExpressionMustEndInNoun "1:4-1:4: expression must end in a noun"
+
 main : IO ()
 main = do
   case nameFromString "image_2" of
@@ -558,8 +618,9 @@ main = do
     "← ↥ image"
     (one [glyphPiece LeftArrow, glyphPiece UpArrow, namePiece "image"])
 
-  assertParses "all source glyphs are preserved"
-    "← → ⇐ ⇒ = ⌖ ↥ ↧ · ∘ ÷ × √ ² ³ ≠ ≟ λ ∞ − – image"
+  assertMathematics
+  assertParses "all source glyphs and the leading infinity noun are preserved"
+    "← → ⇐ ⇒ = ⌖ ↥ ↧ · ∘ ÷ × √ ² ³ ≠ ≟ λ ∞ − – ∈ ∋ image"
     (one [ glyphPiece LeftArrow
          , glyphPiece RightArrow
          , glyphPiece DoubleLeftArrow
@@ -578,9 +639,11 @@ main = do
          , glyphPiece NotEqual
          , glyphPiece DecidableEqual
          , glyphPiece Lambda
-         , glyphPiece Infinity
+         , Just (NounPiece (ConstantNoun Infinity))
          , glyphPiece Minus
          , glyphPiece EnDash
+         , glyphPiece ElementOf
+         , glyphPiece ContainsElement
          , namePiece "image"
          ])
 
@@ -635,6 +698,9 @@ main = do
   assertSourceSpelling
   assertSourceProtocol
   assertSourceExecutable
-  assertLocatedRefusal "located invalid glyph suffix matches legacy" "image ⌖"
-  assertLocatedRefusal "located invalid C thin-arrow matches legacy" "image -> resize"
-  assertLocatedRefusal "located malformed group matches legacy" "(⌖ image"
+  assertLocatedRefusal "located invalid glyph suffix has the expected diagnostic" "image ⌖"
+    ["1:8-1:8: expression must end in a noun"]
+  assertLocatedRefusal "located C thin-arrow reports both unexpected characters" "image -> resize"
+    ["1:7-1:8: unexpected character \"-\"", "1:8-1:9: unexpected character \">\""]
+  assertLocatedRefusal "located malformed group identifies the opening parenthesis" "(⌖ image"
+    ["1:1-1:2: missing ')'"]

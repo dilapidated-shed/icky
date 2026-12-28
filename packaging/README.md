@@ -15,8 +15,9 @@ absolute Chez path. `launch.grease` instead executes those unchanged parser
 bytes through the archived ELF loader, archived Chez executable, boot files
 and support library. It takes an absolute package root, `parser`, and CLI
 arguments. The parser package does not require a compiler or source checkout.
-The original 77 assertions and five type refusals remain producer checks;
-the consumer supplies its own runtime oracle.
+The producer runs 87 assertions and five compiler refusals. The consumer
+also compares the archived parser's v3 output for the six mathematical
+examples and a nested case against `v3-math.expected`.
 
 Grease is the declared **launch and verification harness**, separate from
 the parser's **runtime material** and the source compiler's **bootstrap tools**.

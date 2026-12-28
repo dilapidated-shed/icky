@@ -12,6 +12,12 @@ parseLocatedWithWarnings : String -> Either (List FatalDiagnostic) LocatedParseR
 eraseLocatedProgram : LocatedProgram -> Program
 ```
 
+All three protocols use a separate `constant` record for `ε` and `∞`.
+In v1 and v2 the fields are path, six coordinates and the literal
+character. In v3 the byte offsets and written bytes are included too.
+Consumers that saw `∞` as a leading glyph must handle its new noun role.
+No decimal spelling row is emitted for a constant.
+
 `LocatedExpr` is nonempty and noun-ending by construction. It carries a span
 from its first to last written source piece. Each `LocatedNoun`,
 `LocatedGlyph` or `LocatedGroup` carries its own scanner-derived span.
