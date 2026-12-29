@@ -64,6 +64,13 @@ utf8Bytes character =
          128 + (codePoint `div` 64) `mod` 64,
          128 + codePoint `mod` 64]
 
+-- Use the serializer's own canonical encoder to catch replacement decoding.
+export
+exactSourceBytes : String -> List Int -> Bool
+exactSourceBytes source bytes =
+  let characters = unpack source
+   in all isUnicodeScalar characters && concat (map utf8Bytes characters) == bytes
+
 private
 hexadecimalDigit : Int -> Char
 hexadecimalDigit value =

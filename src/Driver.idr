@@ -1,5 +1,6 @@
 module Driver
 
+import Data.Buffer
 import Diagnostic
 import Parse
 import Protocol
@@ -7,11 +8,37 @@ import SourceProtocol
 import System
 import System.File
 
+-- A line read through a C string can silently splice the line after a NUL
+-- into a comment. Check one binary snapshot before any protocol sees text.
+readSourceFile : String -> IO (Either FileError String)
+readSourceFile path = withFile path Read pure readSource
+  where
+    readSource : File -> IO (Either FileError String)
+    readSource handle = do
+      Right size <- fileSize handle
+        | Left err => pure (Left err)
+      Just raw <- newBuffer size
+        | Nothing => pure (Left FileReadError)
+      Right count <- readBufferData handle raw 0 size
+        | Left err => pure (Left err)
+      Just extra <- newBuffer 1
+        | Nothing => pure (Left FileReadError)
+      Right 0 <- readBufferData handle extra 0 1
+        | _ => pure (Left FileReadError)
+      failed <- fileError handle
+      if failed || count /= size then pure (Left FileReadError) else do
+        bytes <- bufferData' raw
+        if elem 0 bytes then pure (Left FileReadError) else do
+          source <- getString raw 0 size
+          if exactSourceBytes source (map cast bytes)
+             then pure (Right source)
+             else pure (Left FileReadError)
+
 -- The compiler-facing boundary is explicit: a successful invocation
 -- actually invokes ICKY's located parser. No fallback to GCC/ASCII parsing.
 runFile : Bool -> String -> IO ()
 runFile includeSpelling path = do
-  input <- readFile path
+  input <- readSourceFile path
   case input of
     Left err => do
       putStrLn (if includeSpelling then protocolHeaderV2 else protocolHeader)
@@ -35,7 +62,7 @@ runFile includeSpelling path = do
 -- Its separate entrypoint leaves every existing v1/v2 caller unchanged.
 runSourceFile : String -> IO ()
 runSourceFile path = do
-  input <- readFile path
+  input <- readSourceFile path
   case input of
     Left err => do
       putStrLn sourceProtocolHeader

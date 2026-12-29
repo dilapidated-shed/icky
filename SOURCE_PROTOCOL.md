@@ -74,10 +74,12 @@ intervals and written slices must match that buffer. Different whitespace,
 comments, numeral spellings, aliases, invalid-UTF-8 replacement or newline
 normalization must reject when the compiler expected different bytes.
 
-The current file reader is the inherited `System.File.readFile`. This change
-does not independently prove its handling of every malformed UTF-8 file.
-Whole-frame comparison in the consumer is therefore mandatory. A source
-path, claimed hash or equal decimal values cannot substitute for byte equality.
+All three CLI modes read a single binary snapshot of a sized source file.
+A short read, extra bytes, a read error, NUL anywhere (even in a comment),
+or a decoded string that fails canonical UTF-8 byte comparison causes an
+`io-error` and a nonzero exit before any syntax records. A literal encoded
+U+FFFD remains valid. The pure String API is unchanged. Consumers must
+still compare the complete frame with their own expected input.
 
 This producer has no preprocessing expansion map. The eventual ICK consumer
 must explicitly declare whether its input is raw source or a preprocessed

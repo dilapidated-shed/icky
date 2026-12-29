@@ -91,6 +91,28 @@ if $grease $root/launch.grease $root parser --parse-v3 $out/missing > $out/missi
   exit 1
 }
 grep -F u'io-error\t' $out/missing.actual
+# The only difference in the first pair is the x versus a binary zero.
+printf 'ε ⍝ ASCIIx tail\n010' > $out/intact
+printf 'ε ⍝ ASCII\000 tail\n010' > $out/nul
+printf 'ε ⍝ ASCII\377 tail\n010' > $out/bad-utf8
+printf 'ε ⍝ ASCII� tail\n010' > $out/literal-replacement
+for mode in --parse --parse-v2 --parse-v3 {
+  for good in intact literal-replacement {
+    parser $mode $out/$good > $out/control.actual
+    grep -Fx u'ok\t2' $out/control.actual
+  }
+  for bad in nul bad-utf8 {
+    if $grease $root/launch.grease $root parser $mode $out/$bad > $out/refused.actual {
+      write -- 'FAIL ICKY-BYTES: damaged source returned zero' >&2
+      exit 1
+    }
+    grep -F u'io-error\t' $out/refused.actual
+    if grep -E '^(ok|expr|source)[[:space:]]' $out/refused.actual {
+      write -- 'FAIL ICKY-BYTES: refused file emitted a syntax or source record' >&2
+      exit 1
+    }
+  }
+}
 # Verify again to prove execution did not fill in or modify material.
 $grease $aici/package-closure/verify.grease $root $source/packaging/required.tsv $aici/package-closure/manifest.grease $grease $out/material-after.tsv
 write -- 'PASS ICKY-PACKAGE-REPLAY: source/tool material, three identities, UTF-8/spelling, malformed and missing source'
