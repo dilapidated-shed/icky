@@ -81,3 +81,13 @@ hex, and mismatch logs print both complete expected and actual records.
 An additional exact two-byte `×` interval case raises the full expected
 assertion count to 77. Actual V3 CLI/type-refusal stages were not reached in
 that failed run. Fresh exact-head execution and AICI receipts are required.
+
+## December 29 external client
+
+The package build now compiles the .idric example in a separate directory
+with only the built interfaces on its project import path. The example
+imports the modules defining its result types explicitly. Both protocol
+failure paths exit nonzero. A fatal syntax tree still emits its diagnostic
+stream and then fails. The default valid input and an invalid @ input must
+match the complete fixed v3 byte streams and have opposite exit status.
+This exercises a separate typed client, independent of ICK's C reader.
