@@ -1,0 +1,17 @@
+# Execute unchanged Chez output through the archived runtime, ignoring the
+# producer's absolute shebang. Grease is an explicitly separate launch harness.
+set -e
+var root = ARGV[0]
+var lane = ARGV[1]
+if (lane !== 'parser') { exit 2 }
+var program = "icky-$lane"
+var arguments = ARGV[2:]
+# Clear inherited exports at the process boundary even on runtimes whose
+# shell-variable deletion does not also clear exported values.
+exec /usr/bin/env -u CHEZ -u IDRIS2_PREFIX -u IDRIS2_PATH -u IDRIS2_DATA \
+  -u IDRIS2_LIBS -u SCHEMEHEAPDIRS -u LD_PRELOAD \
+  "LD_LIBRARY_PATH=$root/runtime/elf:$root/app/${program}_app" \
+  "IDRIS2_INC_SRC=$root/app/${program}_app" \
+  $root/runtime/elf/ld-linux-x86-64.so.2 --library-path $root/runtime/elf:$root/app/${program}_app \
+  $root/runtime/scheme -b $root/runtime/petite.boot -b $root/runtime/scheme.boot \
+  --program $root/app/${program}_app/$program.so @arguments

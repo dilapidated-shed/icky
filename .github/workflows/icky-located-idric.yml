@@ -1,0 +1,242 @@
+name: ICKY located parser through pinned Idriç
+
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      parser_revision:
+        description: Full ICKY source commit to build and replay
+        type: string
+        required: true
+    outputs:
+      package_artifact_id:
+        description: Same-run artifact containing the independently replayed native package
+        value: ${{ jobs.located-parser.outputs.package_artifact_id }}
+      package_sha256:
+        description: SHA-256 of the replayed icky-native.tar.gz
+        value: ${{ jobs.independent-evidence.outputs.package_sha256 }}
+      parser_revision:
+        description: Full ICKY source commit verified during independent replay
+        value: ${{ jobs.independent-evidence.outputs.parser_revision }}
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  ASAN_OPTIONS: detect_leaks=0
+  ICKY_SOURCE_REVISION: ${{ inputs.parser_revision || github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  located-parser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    outputs:
+      package_artifact_id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - name: Checkout exact ICKY source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: dilapidated-shed/icky
+          ref: ${{ env.ICKY_SOURCE_REVISION }}
+          persist-credentials: false
+
+      - name: Checkout pinned source of canonical Idriç compiler
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: isomorphisms/Idric
+          ref: 2734ac5a86610eddfab73b1644d72b4ac85a65ee
+          path: .idric-host
+          persist-credentials: false
+
+      - name: Verify exact source identities
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$ICKY_SOURCE_REVISION" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$ICKY_SOURCE_REVISION"
+          test "$(git -C .idric-host rev-parse HEAD)" = "2734ac5a86610eddfab73b1644d72b4ac85a65ee"
+          git status --porcelain --untracked-files=no
+
+      - name: Checkout independent package-material verifier
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: isomorphisms/ai-ci
+          ref: afb04882771bc9f634968a6fdf0bc4120b10e3b5
+          path: .aici-closure
+          persist-credentials: false
+
+      - name: Acquire pinned native D runtime for the packaging scripts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: '14083485063'
+          merge-multiple: true
+          repository: dilapidated-shed/oils
+          run-id: '43520333267'
+          github-token: ${{ github.token }}
+          path: .grease-runtime
+
+      - name: Verify the native D executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s\n' '5991182c9540a8bba58c12bf15965db033b6bcbb59b30f85a8c44000b697382c  .grease-runtime/ysh-d' | sha256sum -c -
+          chmod 755 .grease-runtime/ysh-d
+          .grease-runtime/ysh-d -c 'write -- pinned-grease-ready'
+          printf '%s\n' "$GITHUB_WORKSPACE/.grease-runtime" >> "$GITHUB_PATH"
+
+      - name: Install explicitly required Idriç bootstrap host tools
+        shell: bash
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl python3 util-linux
+
+      - name: Build canonical pinned Idriç compiler through its own entrypoint
+        shell: bash
+        run: |
+          set -euxo pipefail
+          (
+            cd .idric-host
+            ./edric bootstrap
+            ./edric test --only idris2/basic/edric001
+            test -x build/exec/idris2
+            build/exec/idris2 --version
+          )
+          printf '%s\n' "$GITHUB_WORKSPACE/.idric-host/.tools/bin" >> "$GITHUB_PATH"
+
+      - name: Run exact-head ICKY tests with the actual built Idriç
+        shell: bash
+        env:
+          IDRIC: ${{ github.workspace }}/.idric-host/build/exec/idris2
+          IDRIC_SOURCE_SHA: 2734ac5a86610eddfab73b1644d72b4ac85a65ee
+          IDRIC_PREFIX: ${{ github.workspace }}/.idric-host/_/build/env
+        run: |
+          set -euxo pipefail
+          sh tests/qualify-located.sh
+          cat "build/qualification/located-$(git rev-parse HEAD)/status.txt"
+
+      - name: Package complete parser, runtime and source material
+        shell: ysh-d {0}
+        run: |
+          var root = ENV.GITHUB_WORKSPACE
+          var revision = $(git -C $root rev-parse HEAD)
+          $root/.grease-runtime/ysh-d $root/packaging/package.grease $root $root/.idric-host $root/.grease-runtime/ysh-d $root/.aici-closure $root/build/qualification/located-$revision
+
+      - name: Retain source, toolchain, executable and test receipts
+        id: upload
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: icky-located-${{ env.ICKY_SOURCE_REVISION }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/qualification/
+          if-no-files-found: error
+          retention-days: 14
+
+  independent-evidence:
+    name: Independent AICI receipt validation for located ICKY
+    needs: located-parser
+    runs-on: ubuntu-24.04
+    outputs:
+      package_sha256: ${{ steps.replay.outputs.package_sha256 }}
+      parser_revision: ${{ steps.replay.outputs.parser_revision }}
+    steps:
+      - name: Check out the same ICKY commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: dilapidated-shed/icky
+          ref: ${{ env.ICKY_SOURCE_REVISION }}
+          persist-credentials: false
+
+      - name: Download original ICKY executable and test receipts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: ${{ needs.located-parser.outputs.package_artifact_id }}
+          merge-multiple: true
+          path: evidence
+
+      - name: Checkout pinned independent package verifier
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: isomorphisms/ai-ci
+          ref: afb04882771bc9f634968a6fdf0bc4120b10e3b5
+          path: .aici-closure
+          persist-credentials: false
+
+      - name: Acquire pinned native D runtime for the replay scripts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          artifact-ids: '14083485063'
+          merge-multiple: true
+          repository: dilapidated-shed/oils
+          run-id: '43520333267'
+          github-token: ${{ github.token }}
+          path: .grease-runtime
+
+      - name: Verify the native D replay executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s\n' '5991182c9540a8bba58c12bf15965db033b6bcbb59b30f85a8c44000b697382c  .grease-runtime/ysh-d' | sha256sum -c -
+          chmod 755 .grease-runtime/ysh-d
+          .grease-runtime/ysh-d -c 'write -- pinned-grease-ready'
+          printf '%s\n' "$GITHUB_WORKSPACE/.grease-runtime" >> "$GITHUB_PATH"
+
+      - name: Bind executable receipt to exact source and pinned Idriç
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_sha="$(git rev-parse HEAD)"
+          test "$source_sha" = "$ICKY_SOURCE_REVISION"
+          test -d "evidence/located-$source_sha"
+          mv "evidence/located-$source_sha" evidence/receipt
+          test "$(cat evidence/receipt/icky-source-sha.txt)" = "$source_sha"
+          test "$(cat evidence/receipt/idric-source-sha-declared.txt)" = '2734ac5a86610eddfab73b1644d72b4ac85a65ee'
+          grep -Fx 'Idris 2, version 0.8.0-2734ac5a8' evidence/receipt/idric-version.txt
+          test "$(grep -c '^ok:' evidence/receipt/icky-tests.log)" -eq 87
+          test "$(grep -c '^ok: tests/rejected/' evidence/receipt/type-refusals.log)" -eq 5
+          test "$(wc -l < evidence/receipt/executables.sha256)" -eq 2
+          (cd evidence/receipt && sha256sum -c executables.sha256)
+          test -s evidence/receipt/idric-executable.sha256
+
+      - name: Independently execute complete archived package from unrelated context
+        id: replay
+        shell: ysh-d {0}
+        run: |
+          set -e
+          var root = ENV.GITHUB_WORKSPACE
+          var revision = $(git -C $root rev-parse HEAD)
+          var digest = $(cat $root/evidence/receipt/package.sha256).split(' ')[0]
+          $root/.grease-runtime/ysh-d $root/packaging/replay.grease $root $root/evidence/receipt/icky-native.tar.gz $digest $root/.aici-closure $root/.grease-runtime/ysh-d $[ENV.RUNNER_TEMP]/icky-package-$revision
+          printf 'package_sha256=%s\nparser_revision=%s\n' $digest $revision >> $[ENV.GITHUB_OUTPUT]
+
+      - name: Retain independent execution and adversarial results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: icky-native-replay-${{ env.ICKY_SOURCE_REVISION }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/icky-package-*
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Independently evaluate the immutable acceptance contract
+        uses: isomorphisms/ai-ci@b3af13b3ab2bac9dd7c72bf9dd855ed5a17609b5
+        with:
+          suite: .github/ai-ci/located-receipt.suite.tsv
+
+      - name: Require AICI to reject a forged success receipt
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp evidence/receipt/parser-protocol.log "$RUNNER_TEMP/parser-protocol-original.log"
+          printf '%s\n' 'PROTOCOL CHECK SKIPPED' > evidence/receipt/parser-protocol.log
+          if "$RUNNER_TEMP/aici" suite .github/ai-ci/located-receipt.suite.tsv . \
+            > "$RUNNER_TEMP/aici-forged-receipt.log" 2>&1; then
+            echo 'AICI accepted a forged ICKY protocol result' >&2
+            exit 1
+          fi
+          grep -F 'ICKY-PROTOCOL-PASS' "$RUNNER_TEMP/aici-forged-receipt.log"
+          grep -F '"status":"fail","code":"ICKY-MATH-TREES"' "$RUNNER_TEMP/aici-forged-receipt.log"
+          grep -F '"status":"fail","code":"ICKY-MATH-REFUSAL"' "$RUNNER_TEMP/aici-forged-receipt.log"
+          cp "$RUNNER_TEMP/parser-protocol-original.log" evidence/receipt/parser-protocol.log

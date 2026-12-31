@@ -1,0 +1,36 @@
+module SourceFidelity
+
+import Parse
+import Diagnostic
+import Located
+import Source
+import SourceProtocol
+import System
+
+-- The imported parser is covering. Keep that contract at the client.
+covering
+emit : String -> IO ()
+emit source =
+  case parseSourceLocated source of
+    Left failure ⇒ do
+      putStrLn (show failure)
+      exitFailure
+    Right bound_source ⇒
+      case renderSourceLocated bound_source of
+        Left failure ⇒ do
+          putStrLn (show failure)
+          exitFailure
+        Right records ⇒ do
+          putStr records
+          case sourceLocatedSyntax bound_source of
+            Left _ ⇒ exitFailure
+            Right _ ⇒ pure ()
+
+covering
+main : IO ()
+main = do
+  arguments ← getArgs
+  case arguments of
+    [_] ⇒ emit "x ← 010"
+    [_, source] ⇒ emit source
+    _ ⇒ exitFailure
